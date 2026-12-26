@@ -204,7 +204,7 @@ def step_deploy():
 def backup_schema_dir():
     if DRY_RUN:
         return
-    ts          = datetime.now(tz=timezone.utc).strftime("%Y%m%d_%H%M%S")
+    ts          = datetime.now(tz=timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
     backup_path = BACKUP_DIR / f"product_schema_{ts}"
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
     shutil.copytree(str(SCHEMA_DIR), str(backup_path))
@@ -248,6 +248,10 @@ def main():
         skipped          = import_result.get("skipped", []),
         dry_run          = DRY_RUN,
     )
+
+    if import_result.get("skipped") or deploy_result.get("failed"):
+        log.error("Finished with skipped products or failed uploads")
+        sys.exit(1)  # so cron alerting sees it
 
 
 if __name__ == "__main__":

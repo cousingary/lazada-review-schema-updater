@@ -1,0 +1,4 @@
+[
+    {"product_id": "1001", "id": "r1", "buyer_name": "a***1", "date": "2026-01-05", "rating": 5},
+    {"product_id": "1001", "id": "r2", "buyer_name": "b***2", "date": "2026-01-06", "rating": 4, "review_content": "Sample review text"}
+]

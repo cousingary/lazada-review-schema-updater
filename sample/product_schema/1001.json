@@ -1,0 +1,8 @@
+{
+    "@type": "Product",
+    "name": "Sample Coffee 250g",
+    "sku": "1001",
+    "reviews": [
+        {"@type": "Review", "OnlineStore": "Lazada", "lazada_review_id": "r1", "author": "a***1", "date": "2026-01-05", "reviewRating": 5}
+    ]
+}

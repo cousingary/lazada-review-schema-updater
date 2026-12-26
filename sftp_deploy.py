@@ -5,14 +5,15 @@ Pushes Waking Cup product schema files to Hostinger via SFTP.
 
 Two deploy targets (one SFTP connection):
   1. Master file:   product-schema.json
-                    → /home/u797980862/domains/jeremylamkin.com/public_html/product-schema.json
+                    → $SFTP_REMOTE_DIR/product-schema.json
   2. Per-product:   product_schema/*.json
-                    → /home/u797980862/domains/jeremylamkin.com/public_html/product-schema/
+                    → $SFTP_REMOTE_DIR/product-schema/
 
 Required environment variables (set as GitHub Secrets in production):
     SFTP_HOST      - server hostname or IP
     SFTP_PORT      - SSH port (default 22)
     SFTP_USER      - SSH username
+    SFTP_REMOTE_DIR - absolute path of the web root on the server
     SFTP_PASSWORD  - password auth (or use SFTP_KEY_PATH for key auth)
     SFTP_KEY_PATH  - path to private key file (optional, preferred over password)
 """
@@ -22,11 +23,6 @@ import logging
 from pathlib import Path
 
 log = logging.getLogger(__name__)
-
-REMOTE_PUBLIC_HTML = "/home/u797980862/domains/jeremylamkin.com/public_html"
-REMOTE_MASTER_FILE = f"{REMOTE_PUBLIC_HTML}/product-schema.json"
-REMOTE_SCHEMA_DIR  = f"{REMOTE_PUBLIC_HTML}/product-schema"
-
 
 def get_sftp_client():
     try:
@@ -61,10 +57,15 @@ def get_sftp_client():
 
 def deploy(schema_dir: str, master_file: str = None) -> dict:
     """
-    Upload all *.json files from schema_dir to REMOTE_SCHEMA_DIR.
-    Optionally upload master_file to REMOTE_MASTER_FILE.
+    Upload all *.json files from schema_dir to $SFTP_REMOTE_DIR/product-schema/.
+    Optionally upload master_file to $SFTP_REMOTE_DIR/product-schema.json.
     Returns summary dict.
     """
+    remote_root = os.environ.get("SFTP_REMOTE_DIR", "").rstrip("/")
+    if not remote_root:
+        raise ValueError("SFTP_REMOTE_DIR environment variable is required.")
+    remote_master = f"{remote_root}/product-schema.json"
+
     schema_dir = Path(schema_dir)
     files = sorted(schema_dir.glob("*.json"))
 
@@ -80,8 +81,8 @@ def deploy(schema_dir: str, master_file: str = None) -> dict:
             master_path = Path(master_file)
             if master_path.exists():
                 try:
-                    sftp.put(str(master_path), REMOTE_MASTER_FILE)
-                    log.info(f"  Uploaded master: {master_path.name} → {REMOTE_MASTER_FILE}")
+                    sftp.put(str(master_path), remote_master)
+                    log.info(f"  Uploaded master: {master_path.name} → {remote_master}")
                     summary["uploaded"] += 1
                 except Exception as e:
                     log.error(f"  Failed master: {e}")
@@ -91,7 +92,7 @@ def deploy(schema_dir: str, master_file: str = None) -> dict:
 
         # 2. Per-product files
         for local_path in files:
-            remote_path = f"{REMOTE_SCHEMA_DIR}/{local_path.name}"
+            remote_path = f"{remote_root}/product-schema/{local_path.name}"
             try:
                 sftp.put(str(local_path), remote_path)
                 log.info(f"  Uploaded: {local_path.name} → {remote_path}")

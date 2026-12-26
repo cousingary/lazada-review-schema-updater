@@ -2,6 +2,18 @@
 
 Automated review schema pipeline for Lazada reviews on [Waking Cup](https://wakingcup.com). Fetches marketplace reviews via API, updates per-product JSON-LD schema files, and deploys them to the production server via SFTP.
 
+## Try it
+
+No packages, credentials or network needed:
+
+```bash
+cp -r sample /tmp/review-demo
+BASE_DIR=/tmp/review-demo SKIP_DEPLOY=true python pipeline.py
+python -m unittest discover -s tests
+```
+
+The sample adds one new review and ignores one duplicate.
+
 ---
 
 ## What it does
@@ -29,7 +41,7 @@ Runs daily via cron. Can also be triggered manually or in backfill mode.
 ```
 /home/wcpipeline/
 ├── pipeline.py           # Orchestrator — runs all four steps in sequence
-├── api_importer.py       # Review fetch and merge (not included in public repo)
+├── api_importer.py       # Review merge from a local file (production API version is private)
 ├── sftp_deploy.py        # SFTP deploy via paramiko
 ├── memory_logger.py      # Second Brain integration — logs run summaries to Supabase
 ├── .env                  # Credentials and config (never committed)
@@ -58,7 +70,7 @@ sudo su wcpipeline
 cd /home/wcpipeline
 python3 -m venv venv
 venv/bin/pip install --upgrade pip
-venv/bin/pip install paramiko
+venv/bin/pip install -r requirements.txt
 ```
 
 ### 3. Environment variables
@@ -83,7 +95,7 @@ Add the contents of `hostinger_key.pub` to your Hostinger SSH Keys panel, then s
 ### 5. Deploy pipeline files
 
 ```bash
-scp pipeline.py sftp_deploy.py memory_logger.py your_user@YOUR_VPS_IP:/home/wcpipeline/
+scp pipeline.py api_importer.py sftp_deploy.py memory_logger.py requirements.txt your_user@YOUR_VPS_IP:/home/wcpipeline/
 scp -r product_schema/ your_user@YOUR_VPS_IP:/home/wcpipeline/
 ```
 
@@ -129,6 +141,7 @@ See `.env.example` for the full list. Required variables:
 | `SFTP_HOST` | Hostinger server IP |
 | `SFTP_PORT` | SSH port (Hostinger default: 65002) |
 | `SFTP_USER` | Hostinger SSH username |
+| `SFTP_REMOTE_DIR` | Absolute path of the web root on the server |
 | `SFTP_KEY_PATH` | Path to private key file |
 | `SUPABASE_URL` | Supabase project URL (for Second Brain logging) |
 | `SUPABASE_SERVICE_KEY` | Supabase service role key (for Second Brain logging) |
@@ -138,9 +151,9 @@ See `.env.example` for the full list. Required variables:
 
 ## Note on api_importer.py
 
-The review import module is not included in this repository. It handles authenticated API calls to marketplace review endpoints and is kept private. The stub included here documents its interface — `run_import()` — which `pipeline.py` calls directly.
+The production importer makes authenticated Lazada API calls and is private. The version here has the same `run_import()` interface and merges reviews from a local JSON file, so the rest of the pipeline can be run and tested without credentials.
 
-If you are adapting this pipeline for your own use, you will need to implement your own importer that returns:
+To adapt it, replace `run_import()` with your own importer that returns:
 
 ```python
 {
@@ -149,6 +162,10 @@ If you are adapting this pipeline for your own use, you will need to implement y
     "skipped": list     # product IDs that failed or were skipped
 }
 ```
+
+A run that skips a product or fails an upload exits with status 1, so a scheduler can raise an alert.
+
+The live system has since moved on from this code: it refreshes its own API tokens and deploys over FTPS.
 
 ---
 
